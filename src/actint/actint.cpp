@@ -29,6 +29,9 @@
 #include "../ui/actint_menu_draw.h"
 #include "../ui/actint_panel_draw.h"
 #include "../ui/actint_widget_draw.h"
+
+extern int actIntLog;
+extern int aciEscaveEntryInput;
 #include "layout.h"
 #ifdef VANGERS_SCRIPTING
 #	include <string>
@@ -1496,6 +1499,12 @@ actIntDispatcher::~actIntDispatcher(void) {
 			if (aciColorSchemes[i])
 				delete[] aciColorSchemes[i];
 		delete[] aciColorSchemes;
+		// The source loader uses this pointer as its "already built" guard.
+		// A game restart creates a fresh dispatcher, so leaving the freed
+		// array address here makes the second start skip the surfaces and
+		// abort later with a missing IBS.
+		aciColorSchemes = NULL;
+		aciCurColorScheme = NULL;
 		aciNumColSchemes = 0;
 	}
 
@@ -3470,7 +3479,7 @@ void actIntDispatcher::redraw(void) {
 
 	iPl = (InfoPanel *)infoPanels->last;
 	while (iPl) {
-		if (iPl->flags & IP_REDRAW) {
+		if ((iPl->flags & IP_REDRAW) && !(iPl->flags & IP_HIDDEN)) {
 			iPl->redraw();
 			iPl->set_flush();
 		}
@@ -3561,7 +3570,9 @@ void actIntDispatcher::i_redraw(void) {
 		}
 		ip = (InfoPanel *)i_infoPanels->last;
 		while (ip) {
-			ip->redraw();
+			if (!(ip->flags & IP_HIDDEN)) {
+				ip->redraw();
+			}
 			ip = (InfoPanel *)ip->prev;
 		}
 		flags |= AS_FULL_REDRAW;
@@ -3616,7 +3627,7 @@ void actIntDispatcher::i_redraw(void) {
 
 	ip = (InfoPanel *)i_infoPanels->last;
 	while (ip) {
-		if (ip->flags & IP_REDRAW) {
+		if ((ip->flags & IP_REDRAW) && !(ip->flags & IP_HIDDEN)) {
 			ip->redraw();
 			ip->set_flush();
 		}
@@ -5206,6 +5217,13 @@ void handle_choose_shop_item(actIntDispatcher *, actEvent *) {
 }
 
 void handle_show_quests(actIntDispatcher *, actEvent *) {
+	if (actIntLog && !aciEscaveEntryInput) {
+		// The AML startup script asks for the question menu while the escave
+		// intro is still entering. Keep the bar closed until the player
+		// actually presses something; the Inquire button sends the same event
+		// after inputSeen becomes true.
+		return;
+	}
 	aciBuildQuestList();
 }
 

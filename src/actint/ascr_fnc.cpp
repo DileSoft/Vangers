@@ -535,6 +535,9 @@ int aciSpeechMode = 2;
 int aciBreathFlag = 0;
 int aciEscaveDead = 0;
 int aciEscaveEmpty = 0;
+// Set on the first real key/mouse event after entering the escave. The AML
+// startup sequence must not open the question menu before the player acts.
+int aciEscaveEntryInput = 0;
 aciML_EventSeq *aciSpeechSeq = NULL;
 aciCHTree *aciTreeData = NULL;
 
@@ -2153,11 +2156,84 @@ void aci_SendEvent(int cd, int dt) {
 	aScrDisp->send_event(ActIntActionFromEventCode(cd), dt);
 }
 
+static void SetDialogPanelVisible(int type, bool visible) {
+	InfoPanel *panel = aScrDisp != nullptr ? aScrDisp->get_info_panel(type) : nullptr;
+	if (panel == nullptr) {
+		return;
+	}
+	if (panel->iScreenOwner != nullptr) {
+		auto *object = static_cast<iScreenObject *>(panel->iScreenOwner->owner);
+		if (object != nullptr) {
+			if (visible) {
+				object->curHeightScale = 256;
+				object->flags &= ~OBJ_HIDE;
+			} else {
+				object->curHeightScale = 0;
+				object->flags |= OBJ_HIDE;
+			}
+		}
+	}
+	if (visible) {
+		panel->flags &= ~(IP_NO_REDRAW | IP_HIDDEN);
+	} else {
+		panel->free_list();
+		panel->flags &= ~IP_REDRAW;
+		panel->flags |= IP_NO_REDRAW | IP_HIDDEN;
+	}
+}
+
+void aciResetDialogOverlay(void) {
+	if (aScrDisp == nullptr) {
+		return;
+	}
+	// UI-only reset. Do not call dgD->endSession() here: on escave entry it
+	// would consume the just-started dialog session, mark its cells done and
+	// leave the Inquire answer list empty. The session is ended by i_finit
+	// when the player actually leaves the escave.
+	if (aScrDisp->qMenu != nullptr) {
+		aScrDisp->qMenu->finit();
+		aScrDisp->qMenu->flags &= ~(FMC_DATA_INIT | FMC_REDRAW);
+	}
+	const bool session_active = dgD != nullptr && dgD->currentR != nullptr && !dgD->isEnd();
+	if (session_active) {
+		// A real first-visit greeting is already running (end=0). Keep the
+		// answer panel ready so aciNextPhrase can display it; only clear any
+		// empty redraw so no black bar is painted before the first phrase.
+		if (InfoPanel *answer = aScrDisp->get_info_panel(ACI_ANSWER_PANEL)) {
+			SetDialogPanelVisible(ACI_ANSWER_PANEL, true);
+			if (answer->items == nullptr || answer->items->Size == 0) {
+				answer->flags &= ~IP_REDRAW;
+			}
+		}
+	} else {
+		// Escave started without a live conversation (re-entry or a finished
+		// room): keep the counselor windows closed until Inquire opens them.
+		SetDialogPanelVisible(ACI_QUEST_PANEL, false);
+		SetDialogPanelVisible(ACI_ANSWER_PANEL, false);
+	}
+}
+
+void aciShowDialogOverlay(void) {
+	SetDialogPanelVisible(ACI_QUEST_PANEL, true);
+	InfoPanel *answer = aScrDisp != nullptr ? aScrDisp->get_info_panel(ACI_ANSWER_PANEL) : nullptr;
+	const bool answer_has_text =
+		answer != nullptr && answer->items != nullptr && answer->items->Size > 0;
+	if (answer_has_text) {
+		SetDialogPanelVisible(ACI_ANSWER_PANEL, true);
+	} else {
+		// A fresh question has no counselor answer yet. Keep the upper window
+		// closed instead of showing an empty/stale phrase from the previous
+		// visit; aciAskQuestion reopens it when a real answer arrives.
+		SetDialogPanelVisible(ACI_ANSWER_PANEL, false);
+	}
+}
+
 void aci_LocationQuantPrepare(void) {
 	aciSpeechBegLocked = aciSpeechEndLocked = 0;
 	aciSpeechStarted = aciEndSpeech = 0;
 	aciEscaveDead = aciEscaveEmpty = 0;
 	aciBreathFlag = 0;
+	aciEscaveEntryInput = 0;
 
 	aScrDisp->i_init();
 	iScrQuantPrepare();
@@ -4154,6 +4230,10 @@ void aciNextPhrase(void) {
 	if (!p || !p->iScreenOwner)
 		return;
 
+	if (dgD->isEnd() && !aciEscaveEntryInput) {
+		return;
+	}
+
 	if (aciEscaveDead) {
 		aciClearQuestMenu();
 		obj = (iScreenObject *)p->iScreenOwner->owner;
@@ -4360,9 +4440,11 @@ void aciBuildQuestList(void) {
 				m->flags |= FM_RANGE_FONT;
 				current_kind = row.kind;
 			}
-			const std::string encoded = vangers::settings::utf8_to_cp866(row.text);
+			// The dialog engine already supplies its answer strings in the
+			// legacy CP866 encoding; converting them as if they were UTF-8
+			// turns Russian answers into question marks.
 			itm = aScrDisp->alloc_menu_item();
-			itm->init_name(encoded.c_str());
+			itm->init_name(row.text.c_str());
 			itm->fnc_code = row.code;
 			itm->font = ACI_PHRASE_FONT;
 			itm->space = 1;
@@ -4418,6 +4500,7 @@ void aciShowBlockPhrase(void) {
 		p->free_list();
 		aciInitPanel(p, (unsigned char *)str);
 		p->set_redraw();
+		SetDialogPanelVisible(ACI_ANSWER_PANEL, true);
 	}
 }
 
@@ -4442,6 +4525,7 @@ void aciAskQuestion(void) {
 		p->free_list();
 		aciInitPanel(p, (unsigned char *)str);
 		p->set_redraw();
+		SetDialogPanelVisible(ACI_ANSWER_PANEL, true);
 	}
 	aciStartSpeech();
 }

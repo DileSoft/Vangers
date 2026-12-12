@@ -131,15 +131,15 @@ buttons (save, leave, next phrase, quests, shop, ask) in the 800×600 page. Each
 button carries its l0..l6 geometry, `resource/iscreen/ldata/l*/buttons` art and
 null levels in `[[widgets.variants]]`; `LayoutUiRenderer::SetLocation` receives
 `curLocData->ID` and selects the matching variant, so no `.uib` object is
-copied. A click first runs the named action through the Lua validator and then
-forwards the original mouse code to the native iscreen object, so selection,
-press/smooth animation and the ten-frame shop transition remain exactly the
-original event. `iQuantSecond` keeps advancing those events;
-`LayoutUiRenderer` only restores the clean location map and draws the layout
-chrome over it. While a legacy button event runs, the resting layout bitmap is
-skipped so the original animation is visible. Entering the shop stops the
-layout; the `LocScreen*Shop` page keeps its native drawing, and the layout
-starts again after the back slide returns to offset 0.
+copied. The location page itself is currently rendered by the native iScreen:
+its shutters/window reveals are terrain overlays whose open/close animations
+depend on the original object order and `fon` capture. Overlaying the layout
+chrome on offset 0 made the windows look open after re-entering the escave and
+distorted their opening animation, so `StartEscaveLayoutUI` keeps the location
+page native. The layout chrome remains the canonical definition for the page
+and is used once the renderer owns those terrain layers too. Entering the shop
+stops the layout; the `LocScreen*Shop` page keeps its native drawing, and the
+layout starts again after the back slide returns to offset 0.
 
 The shop page has its own `scripts/ui/layouts/escave_shop_chrome.lua` and
 `scripts/ui/screens/escave_shop_chrome.lua` for the ten shop buttons
@@ -226,7 +226,22 @@ C++ only checks that the native answer `InfoPanel` (type 2) and the live
 `fncMenuSet` are ready, while ActInt keeps drawing the phrase, the
 prefix/answer/postfix rows and the selection. `StartDialogActInt` /
 `QuantDialogActInt` start when the question menu is built and stop when it is
-cleared. The in-game world message uses `scripts/ui/layouts/world_message.lua`
+cleared. The dialog session itself is owned by Diagen: entering the escave must
+not call `dgD->endSession()`, because that consumes the freshly started
+conversation and leaves the Inquire list empty. `aciResetDialogOverlay` only
+parks the UI (qMenu and panel visibility); the session ends in `i_finit` when
+the player actually leaves the escave. If the entry session is still active
+(`!dgD->isEnd()`), its greeting answer panel stays visible; otherwise the
+question/answer panels stay hidden until a real question arrives. The AML
+`show_quests` event is also ignored until the first key/mouse input
+(`aciEscaveEntryInput`), so re-entry starts with the question bar closed. The
+answer panel is reopened by `aciAskQuestion`/`aciShowBlockPhrase` only when it
+contains real phrase rows. Diagen saves store room and query names in the
+save's language: a Russian save must be loaded with `-russian`, an English save
+with the English data set. Loading a Russian save in English (or vice versa)
+yields an empty dialog session, matching the original game.
+
+The in-game world message uses `scripts/ui/layouts/world_message.lua`
 plus `scripts/ui/screens/world_message.lua`: the layout owns the message
 surface and C++ only checks that `aScrDisp->curPrompt` is visible, while ActInt
 keeps drawing the typed prompt and running its line timer.

@@ -40,6 +40,8 @@ extern actIntDispatcher *aScrDisp;
 extern int aciMouseFlagL;
 extern int aciMouseFlagR;
 void acsHandleExtEvent(int code, int data0 = 0, int data1 = 0, int data2 = 0);
+void aciShowDialogOverlay(void);
+void aciResetDialogOverlay(void);
 void acsPrepareSlotName(int id, int slot_num);
 void acsPrepareSlotNameInput(int id, int slot_num);
 void iPutStr(
@@ -990,6 +992,9 @@ bool LayoutUiRenderer::StartDialogActInt(std::string *error) {
 		screen_ = script::UiScreenModel{};
 		return false;
 	}
+	// A fresh location entry parks the dialog panels in the hidden/no-redraw
+	// state. A real conversation must make them live again.
+	aciShowDialogOverlay();
 	dialog_actint_mode_ = true;
 	active_ = true;
 	return true;
@@ -999,8 +1004,12 @@ void LayoutUiRenderer::QuantDialogActInt() {
 	if (!dialog_actint_mode_ || aScrDisp == nullptr) {
 		return;
 	}
-	if (aScrDisp->qMenu == nullptr || (aScrDisp->qMenu->flags & FMC_DATA_INIT) == 0) {
+	if (aScrDisp->qMenu == nullptr || (aScrDisp->qMenu->flags & FMC_DATA_INIT) == 0 ||
+		aScrDisp->qMenu->items == nullptr || aScrDisp->qMenu->items->Size == 0) {
 		Stop();
+		// An empty qMenu/panel set is a parked dialog, not an active one.
+		// Clear the native panels so their empty background bars disappear.
+		aciResetDialogOverlay();
 	}
 }
 

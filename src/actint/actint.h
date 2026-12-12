@@ -999,6 +999,7 @@ const int IP_FLUSH = 0x02;
 const int IP_NO_ALIGN = 0x04;
 const int IP_NO_REDRAW = 0x08;
 const int IP_RANGE_FONT = 0x10;
+const int IP_HIDDEN = 0x20;
 
 struct InfoPanelItem: public iListElement {
 	int color;

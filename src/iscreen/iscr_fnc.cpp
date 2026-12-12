@@ -93,6 +93,7 @@ extern int iEvLineID;
 extern int acsScreenID;
 
 extern int actIntLog;
+extern int aciEscaveEntryInput;
 extern char *aci_iScreenID;
 extern unsigned char *actIntPal;
 extern actIntDispatcher *aScrDisp;
@@ -1261,6 +1262,9 @@ void EscaveDialogTestBegin() {
 	}
 	if (dialog_test_phase == 0) {
 		DialogTestForceQuestionRoom();
+		// The harness actions stand in for live input; let the AML question
+		// event through instead of treating it as the startup auto-open.
+		aciEscaveEntryInput = 1;
 		dialog_test_phase = 1;
 		dialog_test_frames = 0;
 		return;
@@ -1688,6 +1692,9 @@ int iQuantSecond(void) {
 			if (!(iScrDisp->flags & SD_INPUT_STRING)) {
 				while (KeyBuf->size) {
 					k = KeyBuf->get();
+					if (k->type == SDL_EVENT_KEY_DOWN) {
+						aciEscaveEntryInput = 1;
+					}
 					if (iChatON)
 						iChatKeyQuant(k);
 					if ((k->type == SDL_EVENT_KEY_DOWN && k->key.scancode == SDL_SCANCODE_ESCAPE) &&
@@ -1766,12 +1773,14 @@ int iQuantSecond(void) {
 			}
 			if (iScrDisp->flags & MS_LEFT_PRESS) {
 				iScrDisp->flags &= ~MS_LEFT_PRESS;
+				aciEscaveEntryInput = 1;
 				iKeyTrap(iMOUSE_LEFT_PRESS_CODE);
 				if (iChatON)
 					iChatMouseQuant(iMouseX, iMouseY, 1);
 			}
 			if (iScrDisp->flags & MS_RIGHT_PRESS) {
 				iScrDisp->flags &= ~MS_RIGHT_PRESS;
+				aciEscaveEntryInput = 1;
 				iKeyTrap(iMOUSE_RIGHT_PRESS_CODE);
 				if (iChatON)
 					iChatMouseQuant(iMouseX, iMouseY, 1);

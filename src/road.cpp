@@ -233,6 +233,7 @@ void aKeyInit(void);
 #ifdef ISCREEN
 void aci_LocationQuantPrepare(void);
 void aci_LocationQuantFinit(void);
+void aciResetDialogOverlay(void);
 #endif
 
 void KeyCenter(SDL_Event *key);
@@ -478,8 +479,16 @@ void StartEscaveLayoutUI() {
 	if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr) {
 		return;
 	}
-	const char *layout_name =
-		iScrDisp->curScr->ScreenOffs == 0 ? "escave_chrome" : "escave_shop_chrome";
+	// The location page is still rendered by the native iScreen. Its
+	// ground/window shutters are terrain overlays whose open/close animations
+	// depend on the original object order and fon capture. Overlaying the
+	// layout chrome here made the windows look open on re-entry and distorted
+	// their opening animation. Keep this page native until the layout
+	// renderer owns those terrain layers too.
+	if (iScrDisp->curScr->ScreenOffs == 0) {
+		return;
+	}
+	const char *layout_name = "escave_shop_chrome";
 	if (aScrDisp != nullptr && aScrDisp->curLocData != nullptr) {
 		layout_ui->SetLocation(aScrDisp->curLocData->ID);
 	}
@@ -2602,6 +2611,9 @@ void LoadingRTO2::Init(int id) {
 
 void FirstEscaveRTO::Init(int id) {
 	XGR_Obj.set_is_scaled_renderer(true);
+#ifdef VANGERS_SCRIPTING
+	StopEscaveLayoutUI();
+#endif
 	_MEM_STATISTIC_("\nBEFORE FIRST ESCAVE RTO INIT -> ");
 #ifdef ISCREEN
 	CurrentWorld = 0;
@@ -2615,6 +2627,7 @@ void FirstEscaveRTO::Init(int id) {
 	aci_LocationQuantPrepare();
 	_MEM_STATISTIC_("AFTER LOADQUANT PREPARE INIT -> ");
 	aciShowLocation();
+	aciResetDialogOverlay();
 	_MEM_STATISTIC_("AFTER SHOWLOCATION INIT -> ");
 #	else
 	aciPrepareMenus();
@@ -2835,10 +2848,14 @@ int GameQuantRTO::Quant(void) {
 
 void EscaveRTO::Init(int id) {
 	XGR_Obj.set_is_scaled_renderer(true);
+#ifdef VANGERS_SCRIPTING
+	StopEscaveLayoutUI();
+#endif
 #ifdef ISCREEN
 	uvsPrepareQuant();
 	aci_LocationQuantPrepare();
 	aciShowLocation();
+	aciResetDialogOverlay();
 #endif
 	_MEM_STATISTIC_("AFTER ESCAVE RTO INIT -> ");
 }
