@@ -346,6 +346,9 @@ Rules:
   defaults.
 - Network handshake sends `sim_hash` and the mod list. A server without the
   mod rejects the client; a client without the mod rejects the server.
+- Game configuration and game-mode parameters are registry records too: typed,
+  versioned and hashed like object types, not the fixed `ServerData` union.
+  See the [multiplayer network plan, item 8](../../../multiplayer-network-refactor-plan.md).
 - Transport and server authority remain `INT-13`; this plan only defines the
   registry/hash contract and tests it locally.
 
