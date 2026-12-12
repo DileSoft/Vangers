@@ -6,6 +6,8 @@ and what remains in C++".
 
 Snapshot date: 2026-12-09. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
+Network plan rows `NET-06`..`NET-09` were added on 2026-12-12 and are not yet
+reflected in the snapshot counts.
 
 Latest verification: after the EXT phase-1/2/3 item and music slices, the
 headless behavior/scripted-object/runtime cores, the world/save/recovery
@@ -236,6 +238,10 @@ Rules:
 | NET-03 | Server-side rule validation with shared Lua | `[x]` | Rust server/C++ | `scripts/net/validate.lua` reuses `core/commands`/`core/events` for command/event/batch validation; server can load the same module via `mlua` | `script_lua_rules` (`98_net_validate`) | optional |
 | NET-04 | Desync/network regression tests | `[x]` | existing network tests | duplicate-session live state-hash replay, first-divergent-tick detection and save/load reconvergence for a reconnecting peer | `script_live_replay`, `script_net_desync` | 7 |
 | NET-05 | Preserve protocol 6 and Rust server compatibility | `[-]` | `network.cpp` | no change | network tests | out |
+| NET-06 | Capability negotiation and mod manifest | `[ ]` | fixed protocol-6 handshake; no feature list | `VANGERS-MODS/1` probe over `SERVER_TIME_QUERY`; pre-attach `MOD_MANIFEST`; per-game frozen manifest; mismatch/legacy-client rejection; client/server fingerprint | `network_protocol`, server wire tests | 7 |
+| NET-07 | Extensible game configuration | `[ ]` | fixed `ServerData`/`Config` union | typed `game_config` (`config_version`, `mode_name`, `mode_version`, `rng_seed`, `rules_hash`, params), same registry/hash path as mod types, legacy `ServerData` adapter | `script_types`, server config tests | 8 |
+| NET-08 | Generic mod entities | `[ ]` | `Game.vanjects` and opaque `Vanject` | type registry, server-assigned `entity_id` + generation, create/update/delete/snapshot, ownership/visibility, legacy object adapter | server wire tests, live two-client | 8 |
+| NET-09 | Two-client modded mode `example:snake` | `[ ]` | none | fourth Passembloss-like mode, 9 numbered checkpoints on a 3×3 grid, snake order, circular spawn; manifest/config match enforced | two-client live harness | 9 |
 
 ## M. Persistence, replay and determinism
 
@@ -358,7 +364,7 @@ headless scenarios and unit tests alone do not close an `INT-*` row.
 | INT-10 | Text/localization runtime bridge | `[x]` | `dgFile::load` consults `core::TextBridge` for legacy `.text` files; `live/text` serves raw blobs from `vangers.text` catalogs with file fallback | Lua owns catalog lookup/fallback; C++ keeps file IO, CP866 rendering and the legacy fallback | `script_live_decisions` (text bridge hit/miss/bytes) | 6 |
 | INT-11 | Content/mod runtime loading | `[x]` | live startup calls `ScriptHost::LoadMods("mods")`; mod-defined items are applied through `vangers.data.define_item`, other content stays in the validated Lua registry | startup loads validated mods, applies item definitions and reports structural errors without aborting; mech/world runtime remains C++ | `script_live_bootstrap` (mod item + live module plan) | 4/7 |
 | INT-12 | FX/audio host drain | `[x]` | `LiveScriptSession::Tick` drains `vangers.fx`/`vangers.audio` into sinks; `live_bridge` maps supported effects to `EffD.CreateExplosion` and named audio to `StartEFFECT`, with per-tick limits/statistics | game sink invokes existing effect/audio APIs; playback stays C++ | `script_live_decisions` (drain/rate limit), `vangers` build | 5/6 |
-| INT-13 | Network intents and shared validation | `[ ]` | C++ sockets/protocol; `net/actions.lua` and `net/validate.lua` are test-only; no tracked server source ([ADR 0003](../../adr/0003-defer-platform-headless-and-server.md)) | live bridge drains high-level net actions; server binds the same Lua command/event validator through `mlua` | `98_net_validate`, transport smoke | blocked on server choice | 7 |
+| INT-13 | Network intents and shared validation | `[ ]` | C++ sockets/protocol; `net/actions.lua` and `net/validate.lua` are test-only; canonical server is `vangers-srv` (`refactoring`) | live bridge drains high-level net actions; server binds the same Lua command/event validator through `mlua`; first slices are `NET-06`/`NET-07` | `98_net_validate`, transport smoke | planned; server chosen, tracked as `NET-06`..`NET-09` | 7 |
 | INT-14 | Save/reload of wired live module state | `[x]` | `VLS1` saves registry/RNG/shop/timers; the module contract is `vangers.save` plus named timers | modules persist required state in `vangers.save`; save/load and module reload restore it | `script_live_decisions` (module state round-trip), `script_live_save` | 5/7 |
 
 ## T. Remaining logic inventory
@@ -378,7 +384,7 @@ and stay C++.
 | MIG-05 | `[x]` | Diagen cell/query/condition/effect runtime | closed by `INT-07`/`INT-10`: Lua owns special-phrase/condition actions and text catalogs; C++ keeps dialog files, render and fallback | INT-07, INT-10 | `script_live_decisions`, `script_diagen_shadow`, `script_diagen_snapshot`, `script_dialog_shadow` |
 | MIG-06 | `[x]` | Session/RTO flow and screen transitions | closed by `INT-08`: Lua owns main-menu/session decisions; C++ keeps RTO timing, loading, video and transitions | INT-08 | `script_live_session`, `script_live_replay`, `script_lua_rules` |
 | MIG-07 | `[x]` | Content/mod/localization runtime | closed by `INT-10`/`INT-11`: Lua owns validated catalogs/mods/item definitions; C++ keeps file IO, CP866 rendering and mech/world runtime | INT-10, INT-11 | `script_mod_content`, `script_live_bootstrap`, `script_live_decisions` |
-| MIG-08 | `[ ]` | Network intent transport and server validation | blocked by `INT-13`/server choice; `net/actions.lua` and `net/validate.lua` remain test-only | INT-13 | transport + server smoke |
+| MIG-08 | `[ ]` | Network intent transport and server validation | blocked by `INT-13`; the canonical server is `vangers-srv`; `net/actions.lua` and `net/validate.lua` remain test-only | INT-13, `NET-06`..`NET-09` | transport + server smoke |
 
 ## U. Extensible entity types
 
