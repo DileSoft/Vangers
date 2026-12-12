@@ -695,10 +695,13 @@ selects the layout from `acsScrD->curScrID`, builds the native objects through
 `BuildAcsScreen` instead of reading the compiled `.uib` screen, applies the
 window offset and swaps the screen into `acsScrD` for the shared state/volume
 helpers. `QuantPause` draws the original background/objects and routes named
-actions through Lua. When the live session is off (`--scripting=off`), the C++
-fallback reads the same TOML source directly with `ui/layout_source.cpp`
-(toml11), resolves the small pause/save label set from the source-first
-`text.lua` values and routes the C++ pause/save actions without Lua.
+actions through Lua. Both pauses switch to the layout renderer after the first
+native ACS frame in normal play, not only in the harness: the first frame still
+runs `acsQuant()` so the native screen ID/geometry is selected, then the layout
+owns the toggles/scrollers and their live values. When the live session is off
+(`--scripting=off`), the C++ fallback reads the same TOML source directly with
+`ui/layout_source.cpp` (toml11), resolves the small pause/save label set from the
+source-first `text.lua` values and routes the C++ pause/save actions without Lua.
 `ui/acs_source_screens.cpp` builds the startup dispatcher from the same five
 sources; the compiled `acs_low*.uib` container is no longer read or shipped. After sixteen frames the hooks write the BMP, raw indexed
 buffer and textual dump (screen ID, background resource, every ACS object's
@@ -765,6 +768,11 @@ animated world/2D buffers and forces a full ActInt redraw. After sixteen frames
 it writes `hud.*` (mode, IBS geometry, every indicator, info-mode menu,
 surface button and InfoPanel row) plus the 800x600 BMP/raw frame and exits.
 `ui_hud` compares those three goldens; the layout must be active.
+`ui_hud_desktop` repeats the run at `1280x720` with `-LayoutOnly`: it does not
+golden-compare the widened frame, but it requires the layout to stay active.
+The HUD menu validation derives the expected screen `x/y` from the native
+anchor, so an 800x600-authored menu still matches when the real render surface
+is wider (`XGR_MAXX - (I_RES_X - x - w) - w`).
 
 ## Compiled native UI resources
 

@@ -12,6 +12,7 @@
 #include "actint/aci_scr.h"
 #include "actint/acsconst.h"
 #include "actint/actint.h"
+#include "actint/layout.h"
 #include "iscreen/controls.h"
 #include "iscreen/ext_evnt.h"
 #include "iscreen/ikeys.h"
@@ -1059,7 +1060,19 @@ bool LayoutUiRenderer::ValidateHudMenus(std::string *error) {
 		if (menu == nullptr) {
 			return fail(menu_name + " is not available");
 		}
-		if (menu->PosX != widget.x || menu->PosY != widget.y || menu->SizeX != widget.w ||
+		// The layout is authored in the 800x600 iscreen space. The native
+		// menus are anchored to the real render surface, which can be larger
+		// in desktop-resolution mode, so derive the expected screen position
+		// from the native anchor instead of comparing raw coordinates.
+		int expected_x = widget.x;
+		int expected_y = widget.y;
+		if ((menu->anchor & WIDGET_ANCHOR_RIGHT) != 0) {
+			expected_x = XGR_MAXX - (I_RES_X - widget.x - widget.w) - widget.w;
+		}
+		if ((menu->anchor & WIDGET_ANCHOR_BOTTOM) != 0) {
+			expected_y = XGR_MAXY - (I_RES_Y - widget.y - widget.h) - widget.h;
+		}
+		if (menu->PosX != expected_x || menu->PosY != expected_y || menu->SizeX != widget.w ||
 			menu->SizeY != widget.h) {
 			return fail(menu_name + " geometry differs from the layout");
 		}

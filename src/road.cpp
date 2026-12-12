@@ -2814,7 +2814,11 @@ int GameQuantRTO::Quant(void) {
 			Pause = 0;
 		}
 #ifdef VANGERS_SCRIPTING
-		else if (GamePauseTestEnabled() && !game_pause_layout_tried) {
+		else if (!game_pause_layout_tried) {
+			// The source-built ACS screen owns the object graph, but its
+			// runtime state/events come from the compiled resource. Route the
+			// live pause through the layout renderer, as the escave pause
+			// already does, and keep the native screen as the fallback.
 			game_pause_layout_tried = true;
 			if (iStartPauseLayoutUI()) {
 				game_pause_layout_active = true;

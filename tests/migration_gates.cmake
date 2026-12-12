@@ -51,9 +51,12 @@ foreach(FILE ${CHANGED_FILES})
 	# bounded device rules. The live order controller only maps script commands
 	# onto the existing AI find resolves, sensors, legacy universe orders and
 	# the normal escave/spot arrival events; it adds no gameplay rules.
+	# iextern.cpp only adds the TEST-13 results fixture used by the A/B page
+	# harness; the normal iPrepareResults path is unchanged.
 	set(BINDING_FILES
 		"src/3d/3d_math.h"
 		"src/iscreen/controls.h"
+		"src/iscreen/iextern.cpp"
 		"src/iscreen/iscr_fnc.cpp"
 		"src/iscreen/iscreen.cpp"
 		"src/iscreen/iscreen.h"

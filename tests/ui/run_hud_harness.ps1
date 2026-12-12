@@ -8,6 +8,8 @@ param(
     [string]$Exe = '',
     [string]$Bin = '',
     [string]$Out = '',
+    [string]$Resolution = '800x600',
+    [switch]$LayoutOnly,
     [switch]$UpdateGolden
 )
 
@@ -159,13 +161,13 @@ New-Item -ItemType Junction -Path $savegame -Target $fixtureSavegame | Out-Null
 
 $hadSettings = Test-Path $settings
 if ($hadSettings) { Move-Item -LiteralPath $settings -Destination $settingsBackup }
-$fixtureSettings = @'
+$fixtureSettings = @"
 format_version = 1
 
 [video]
 ttf_text = false
 fullscreen = false
-resolution = "800x600"
+resolution = "$Resolution"
 fps = 20
 detail = 0
 keep_terrain_changes = false
@@ -191,10 +193,10 @@ camera_zoom = false
 player_name = "Vanger"
 player_color = 0
 player_password = "SOME UNIQUE STRING"
-'@
+"@
 [System.IO.File]::WriteAllText($settings, $fixtureSettings, [System.Text.Encoding]::ASCII)
 
-function Invoke-HudRun([string]$runOut) {
+function Invoke-HudRun([string]$runOut, [bool]$compareGolden) {
     if (-not (Test-Path $runOut)) {
         New-Item -ItemType Directory -Path $runOut | Out-Null
     }
@@ -224,9 +226,16 @@ function Invoke-HudRun([string]$runOut) {
         $errors | Select-Object -Last 20
         throw 'hud run failed'
     }
-    Compare-BmpGolden $runOut 'hud'
-    Compare-DumpGolden $runOut 'hud'
-    Compare-RawGolden $runOut 'hud'
+    if ($compareGolden) {
+        Compare-BmpGolden $runOut 'hud'
+        Compare-DumpGolden $runOut 'hud'
+        Compare-RawGolden $runOut 'hud'
+        return
+    }
+    $dump = Get-Content -LiteralPath (Join-Path $runOut 'hud.txt') -Raw
+    if ($dump -notmatch '(?m)^layout=active$') {
+        throw 'hud layout is not active at this resolution'
+    }
 }
 
 try {
@@ -235,8 +244,11 @@ try {
     $env:VANGERS_TEST_HEADLESS = '1'
     $env:SDL_AUDIODRIVER = 'dummy'
     $env:PATH = "$Bin;C:\msys64\ucrt64\bin;$env:PATH"
-    Invoke-HudRun (Join-Path $Out 'run')
+    Invoke-HudRun (Join-Path $Out 'run') (-not $LayoutOnly)
     Write-Host 'hud snapshot passed'
+    if ($LayoutOnly) {
+        Write-Host 'hud layout stayed active'
+    }
 } finally {
     Remove-Item Env:\VANGERS_UI_TEST_OUT -ErrorAction SilentlyContinue
     Remove-Item Env:\VANGERS_TEST_HEADLESS -ErrorAction SilentlyContinue

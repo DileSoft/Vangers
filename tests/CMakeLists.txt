@@ -1721,6 +1721,17 @@ ADD_TEST(NAME script_scripted_runtime COMMAND script_scripted_runtime_test)
 		)
 		SET_TESTS_PROPERTIES(ui_hud PROPERTIES TIMEOUT 180 RESOURCE_LOCK ui_bin)
 		ADD_TEST(
+			NAME ui_hud_desktop
+			COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+				-File "${CMAKE_CURRENT_LIST_DIR}/ui/run_hud_harness.ps1"
+				-Exe "$<TARGET_FILE:vangers>"
+				-Bin "${PROJECT_SOURCE_DIR}/vangers/bin"
+				-Out "${CMAKE_CURRENT_BINARY_DIR}/ui-hud-desktop-test"
+				-Resolution "1280x720"
+				-LayoutOnly
+		)
+		SET_TESTS_PROPERTIES(ui_hud_desktop PROPERTIES TIMEOUT 180 RESOURCE_LOCK ui_bin)
+		ADD_TEST(
 			NAME ui_lan_page
 			COMMAND powershell -NoProfile -ExecutionPolicy Bypass
 				-File "${CMAKE_CURRENT_LIST_DIR}/ui/run_page_harness.ps1"
